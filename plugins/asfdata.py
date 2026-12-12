@@ -30,6 +30,7 @@ import re
 import traceback
 import operator
 import pprint
+from types import SimpleNamespace
 
 import requests
 import yaml
@@ -194,39 +195,46 @@ def add_logo(reference, part):
     return reference
 
 
+class EZTData(SimpleNamespace):
+    """Allow both EZT dotted references and ASF's existing indexed metadata lookups."""
+
+    def __getitem__(self, key):
+        return vars(self)[key]
+
+    def __len__(self):
+        return len(vars(self))
+
+
+def ezt_value(value):
+    if isinstance(value, bool):
+        return ezt.boolean(value)
+    if isinstance(value, dict):
+        fields = EZTData()
+        vars(fields).update(sequence_fields(value))
+        return fields
+    if isinstance(value, list):
+        return [ezt_value(item) for item in value]
+    return value
+
+
+def sequence_fields(record):
+    return {name: ezt_value(value) for name, value in record.items()}
+
+
 # convert a dictionary into a sequence (list)
 def sequence_dict(seq, reference):
     sequence = [ ]
-    for refs in reference:
-        # converting dicts into objects with attributes. Ignore non-dict content.
-        if isinstance(reference[refs], dict):
-            # put the key of the dict  into the dictionary
-            reference[refs]['key_id'] = refs
-            for item in reference[refs]:
-                if isinstance(reference[refs][item], bool):
-                    # fixup any boolean values to be ezt.boolean - essentially True -> "yes"
-                    reference[refs][item] = ezt.boolean(reference[refs][item])
-            # convert the dict into an object with attributes and append to the sequence
-            sequence.append(type(seq, (), reference[refs]))
+    for key, record in reference.items():
+        if isinstance(record, dict):
+            fields = sequence_fields(record)
+            fields['key_id'] = key
+            sequence.append(type(seq, (), fields))
     return sequence
 
 
-# convert a list into a sequence. convert dictionaries items into objects.
+# convert a list into a sequence. convert dictionary items into objects.
 def sequence_list(seq, reference):
-    sequence = [ ]
-    for refs in reference:
-        # only convert dicts into objects
-        if isinstance(refs, dict):
-            for item in refs:
-                if isinstance(refs[item], bool):
-                    # fixup any boolean values to be ezt.boolean - essentially True -> "yes"
-                    refs[item] = ezt.boolean(refs[item])
-                elif isinstance(refs[item], list):
-                    # recursively convert sub-lists
-                    refs[item] = sequence_list(item, refs[item])
-            # convert the dict into an object with attributes and append to the sequence
-            sequence.append(type(f'{seq}', (), refs))
-    return sequence
+    return [type(f'{seq}', (), sequence_fields(row)) for row in reference if isinstance(row, dict)]
 
 
 # split a list into equal sized columns. Adds letter breaks in the alphabetical sequence.
@@ -322,6 +330,7 @@ def process_sequence(metadata, seq, sequence, load, debug):
             for key in load[path]:
                 reference[key] = load[path][key]
         # dictionary result, do not sequence
+        reference = ezt_value(reference)
         is_dictionary = True
 
     # this sequence is derived from another sequence
@@ -827,8 +836,9 @@ def config_read_data(pel_ob):
                     process_load(metadata, value, load, debug)
 
                 else:
-                    # should probably be an error but doesn't matter
-                    metadata[key] = value
+                    metadata[key] = ezt_value(value)
+            elif isinstance(value, list):
+                metadata[key] = ezt_value(value)
             else:
                 # simple metadata values - either an int or str
                 if debug:
@@ -849,7 +859,7 @@ def config_read_data(pel_ob):
             print(f'metadata[{key}] = {metadata[key]}')
         elif isinstance(metadata[key], list):
             print(f'metadata[{key}] is a sequence.')
-        elif isinstance(metadata[key], dict):
+        elif isinstance(metadata[key], (dict, EZTData)):
             print(f'metadata[{key}] is a dictionary.')
         else:
             keytype = type(metadata[key])
