@@ -162,7 +162,7 @@ except Exception: # TODO: narrow further to expected Exceptions
     os.makedirs(buildpath, exist_ok = True)
     buildcmd = (BASH, '-c',
                 'source bin/activate; cd source && '
-                f'(pelican {content_dir} --settings {settings_path} -o {buildpath} {dbg} {delout})',
+                f'(pelican {content_dir} --settings {settings_path} -o {buildpath} --fatal errors {dbg} {delout})',
                 )
     print("Building web site with:", buildcmd)
     env = os.environ.copy()
