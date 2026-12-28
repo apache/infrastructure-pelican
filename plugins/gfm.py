@@ -171,7 +171,10 @@ class GFMReader(pelican.readers.BaseReader):
                     #if name != 'title':
                     #  print 'META:', name, value
                 elif not line.strip():
-                    # blank line
+                    # Some sites separate metadata fields with blank lines.
+                    if self.settings.get('GFM_METADATA_STOP_AT_BLANK_LINE', False):
+                        i += 1
+                        break
                     continue
                 else:
                     # reached actual content
