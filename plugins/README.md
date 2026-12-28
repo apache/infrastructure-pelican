@@ -27,6 +27,12 @@ During initiation, runs scripts that can be used to create content and static fi
 
 Pelican plugin that processes Github Flavored Markdown (**GFM**) using the cmark library.
 
+By default, the reader allows blank lines between metadata fields. To end
+the metadata at the first blank or whitespace-only line, set
+`GFM_METADATA_STOP_AT_BLANK_LINE = True` in your Pelican settings.
+This keeps a paragraph starting with `Note: example` after the separator in the
+page body instead of treating it as another metadata field.
+
 ## toc
 
 Generates Table of Contents for markdown.
