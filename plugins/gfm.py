@@ -157,6 +157,7 @@ class GFMReader(pelican.readers.BaseReader):
 
             # Extract the metadata from the header of the text
             lines = text.splitlines()
+            previous_key = None
             i = 0 # See https://github.com/apache/infrastructure-pelican/issues/70
             for i in range(len(lines)):
                 line = lines[i]
@@ -168,11 +169,16 @@ class GFMReader(pelican.readers.BaseReader):
                         if name == 'date':
                             value = pelican.utils.get_date(value)
                     metadata[name] = value
+                    previous_key = name if name != 'date' else None
                     #if name != 'title':
                     #  print 'META:', name, value
                 elif not line.strip():
                     # blank line
+                    previous_key = None
                     continue
+                elif previous_key and line.startswith(('    ', '\t')):
+                    # Markdown metadata continuation lines are indented.
+                    metadata[previous_key] += '\n' + line.strip()
                 else:
                     # reached actual content
                     break
