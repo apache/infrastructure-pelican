@@ -157,16 +157,18 @@ class GFMReader(pelican.readers.BaseReader):
 
             # Extract the metadata from the header of the text
             lines = text.splitlines()
+            explicit_slug = False
             i = 0 # See https://github.com/apache/infrastructure-pelican/issues/70
             for i in range(len(lines)):
                 line = lines[i]
                 match = GFMReader.RE_METADATA.match(line)
                 if match:
                     name = match.group(1).strip().lower()
-                    if name != 'slug':
-                        value = match.group(2).strip()
-                        if name == 'date':
-                            value = pelican.utils.get_date(value)
+                    value = match.group(2).strip()
+                    if name == 'date':
+                        value = pelican.utils.get_date(value)
+                    if name == 'slug':
+                        explicit_slug = True
                     metadata[name] = value
                     #if name != 'title':
                     #  print 'META:', name, value
@@ -179,7 +181,7 @@ class GFMReader(pelican.readers.BaseReader):
 
             # Redo the slug for articles.
             # depending on pelicanconf.py this will change the output filename
-            if parts[0] == 'articles' and 'title' in metadata:
+            if parts[0] == 'articles' and 'title' in metadata and not explicit_slug:
                 metadata['slug'] = pelican.utils.slugify(
                     metadata['title'],
                     self.settings.get('SLUG_SUBSTITUTIONS', ()))
