@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from pelican.utils import slugify
+
 from plugins.gfm import GFMReader
 
 
@@ -24,7 +26,7 @@ class GfmMetadataTest(unittest.TestCase):
             article.write_text("Title: Example title\n\nBody\n")
             reader = GFMReader({"PATH": root})
             _, metadata = reader.read_source(str(article))
-            self.assertEqual(metadata["slug"], "example title")
+            self.assertEqual(metadata["slug"], slugify("Example title", ()))
 
 
 if __name__ == "__main__":
