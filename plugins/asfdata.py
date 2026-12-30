@@ -120,35 +120,43 @@ def partMatches(actual, cond, expected):
         return actual not in expected
     raise Exception(f"Unexpected condition {cond}") # pylint: disable=broad-exception-raised
 
-# trim out parts of a data source that don't match the part condition (default == True)
-def where_parts(reference, where_clause):
+# Parse one condition. A trailing ? tests whether the key exists.
+def parse_where_clause(where_clause):
     items = where_clause.split()
+    if not items:
+        raise ValueError("'where' expects a key")
     key = items.pop(0)
-    if len(items) == 0:
-        cond = None
-        expected = None
-    elif len(items) >= 2:
-        cond = items.pop(0)
-        if cond in ['ne', 'eq'] and len(items) == 1: # should only be one item left
-            expected = items.pop(0)
-        elif cond in ['in', 'notin']:
-            expected = items
-        else:
-            # TODO: choose better exception
-            raise Exception(f"Unexpected condition '{cond}' or extra param: {len(items)}")  # pylint: disable=broad-exception-raised
-    else:
-        # TODO: choose better exception
-        raise Exception("'where' expects 1 parameter optionally followed by at least 2 parameters") # pylint: disable=broad-exception-raised
-    # currently only works on True parts
-    # if we trim as we go we invalidate the iterator. Instead create a deletion list.
-    filtered = [ ]
-    # first find the list that needs to be trimmed.
-    for refs in reference:
-        if not partMatches(reference[refs][key], cond, expected):
-            filtered.append(refs)
-    # remove the parts to be trimmed.
-    for refs in filtered:
-        del reference[refs]
+    if key.endswith('?'):
+        if len(key) == 1 or items:
+            raise ValueError("'where' key existence checks take no operands")
+        return key[:-1], 'defined', None
+    if not items:
+        return key, None, None
+    cond = items.pop(0)
+    if cond in ('eq', 'ne') and len(items) == 1:
+        return key, cond, items[0]
+    if cond in ('in', 'notin') and items:
+        return key, cond, items
+    raise ValueError(f"Unexpected condition or operands in where clause: {where_clause}")
+
+
+# Keep entries matching every condition. A string remains a single condition.
+def where_parts(reference, where_clause):
+    clauses = where_clause if isinstance(where_clause, list) else [where_clause]
+    conditions = [parse_where_clause(clause) for clause in clauses]
+
+    def matches(entry):
+        for key, cond, expected in conditions:
+            if cond == 'defined':
+                if key not in entry:
+                    return False
+            elif not partMatches(entry[key], cond, expected):
+                return False
+        return True
+
+    filtered = [key for key, entry in reference.items() if not matches(entry)]
+    for key in filtered:
+        del reference[key]
 
 
 # perform alphabetation. HTTP Server is special and is put before 'A'
