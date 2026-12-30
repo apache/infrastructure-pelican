@@ -163,15 +163,19 @@ def alpha_part(reference, part):
         reference[refs]['letter'] = letter
 
 
-# convert a list singleton into an name and availid (e.g. chair and roster for officer positions)
+# Convert a roster mapping into names and ASF IDs. Preserve scalar values for
+# singleton rosters and use parallel lists for multiple members.
 def asfid_part(reference, part):
-    for refs in reference:
-        fix = reference[refs][part]
-        for k in fix:
-            availid = k
-            name = fix[k]['name']
-        reference[refs][part] = name
-        reference[refs]['availid'] = availid
+    for entry in reference.values():
+        roster = entry[part]
+        ids = list(roster)
+        names = [roster[availid]['name'] for availid in ids]
+        if len(ids) == 1:
+            entry[part] = names[0]
+            entry['availid'] = ids[0]
+        else:
+            entry[part] = names
+            entry['availid'] = ids
 
 
 # add logo attribute with HEAD check for existence. If nonexistent use default.
