@@ -85,7 +85,7 @@ JS_SCRIPT = '''
         });
     }
     function addElement(e) {
-        startPlayer(e.target.id, e.target.attributes['youtube_id'].value);
+        startPlayer(e.currentTarget.id, e.currentTarget.attributes['youtube_id'].value);
     }
     document
       .querySelectorAll('.yt-container')
